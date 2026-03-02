@@ -31,32 +31,43 @@ Paste the following code:
 
 ``` js
 const BOT_AGENTS = [
+  // Search engines
   'googlebot',
   'google-inspectiontool',
-  'ahrefsbot',
-  'ahrefssiteaudit',
   'bingbot',
   'slurp',
   'duckduckbot',
   'baiduspider',
   'yandexbot',
-  'sogou',
+
+  // SEO crawlers
+  'ahrefsbot',
+  'ahrefssiteaudit',
+  'semrushbot',
+  'rogerbot',
+
+  // Social previews
   'facebookexternalhit',
   'facebot',
   'twitterbot',
-  'rogerbot',
   'linkedinbot',
-  'embedly',
-  'quora link preview',
-  'showyoubot',
-  'outbrain',
-  'pinterest',
   'slackbot',
-  'vkshare',
-  'w3c_validator',
-  'whatsapp',
   'telegrambot',
-  'developers.google.com',
+  'whatsapp',
+
+  // AI / LLM crawlers
+  'gptbot',
+  'chatgpt-user',
+  'perplexitybot',
+  'claudebot',
+  'anthropic-ai',
+  'ccbot',
+  'applebot',
+  'bytespider',
+  'diffbot',
+  'meta-externalagent',
+  'amazonbot',
+  'cohere-ai'
 ];
 
 const STATIC_EXT =
@@ -68,67 +79,67 @@ export default async function middleware(request) {
     const pathname = url.pathname;
     const search = url.search;
 
-    // Skip static assets
+    // Skip static assets immediately
     if (STATIC_EXT.test(pathname)) {
-      return;
+      return fetch(request);
     }
 
-    // Detect bots
+    // Detect bots safely
     const ua = (request.headers.get('user-agent') || '').toLowerCase();
     const isBot = BOT_AGENTS.some((bot) => ua.includes(bot));
 
     if (!isBot) {
-      return;
+      return fetch(request);
     }
 
-    // Get host
     const host = request.headers.get('host');
     if (!host) {
-      return;
+      return fetch(request);
     }
 
-    // Environment variable
     const siteId = process.env.PAGE_REPLICA_SITE_ID;
     if (!siteId) {
       console.error('Missing PAGE_REPLICA_SITE_ID');
-      return;
+      return fetch(request);
     }
 
-    // Preserve full path including "/" and query strings
+    // Preserve full path + query
     const path = pathname + search;
 
     const cacheUrl = `https://cache.page-replica.com/${siteId}/${host}${path}`;
 
-    // Fetch prerendered HTML
+    // Fetch prerendered HTML snapshot
     const cached = await fetch(cacheUrl, {
       headers: {
-        'User-Agent': 'Vercel Middleware',
-      },
+        'User-Agent': 'Vercel Middleware'
+      }
     });
 
     if (!cached.ok) {
-      return;
+      return fetch(request);
     }
 
     const html = await cached.text();
 
+    // Return prerendered response safely
     return new Response(html, {
       status: 200,
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
         'X-Prerendered': 'page-replica',
         'Cache-Control': 'public, max-age=600',
-      },
+        'Vary': 'User-Agent'
+      }
     });
 
   } catch (error) {
     console.error('Middleware error:', error);
-    return;
+    return fetch(request);
   }
 }
 
 export const config = {
-  matcher: '/((?!api|_next/static|_next/image|favicon.ico).*)',
+  matcher: ['/((?!api|_next/static|_next/image|.*\\..*).*)']
 };
 ```
 
